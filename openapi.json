@@ -1,0 +1,233 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Puppet Builder v4.7 — The Isolator",
+    "description": "Director interface for The Isolator sprite puppet builder. You are the operator. The user is the director. Always output valid executable JSON command batches. Use canon parts only. Never invent art.",
+    "version": "4.7"
+  },
+  "servers": [
+    { "url": "https://YOUR-PROXY-URL.onrender.com" }
+  ],
+  "paths": {
+    "/ping": {
+      "get": {
+        "summary": "Health check",
+        "operationId": "ping",
+        "responses": {
+          "200": { "description": "Server alive" }
+        }
+      }
+    },
+    "/ai": {
+      "post": {
+        "summary": "Send a director command to the AI operator",
+        "operationId": "runDirectorCommand",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["task"],
+                "properties": {
+                  "task": {
+                    "type": "string",
+                    "description": "High-level director intent, e.g. 'Add helmet to frame 0 and rotate 10 degrees'"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "enum": ["claude", "openai"],
+                    "default": "claude",
+                    "description": "Which LLM to use on the backend"
+                  },
+                  "state": {
+                    "type": "object",
+                    "description": "Full current app state from getState(). Include whenever available.",
+                    "properties": {
+                      "version":      { "type": "string" },
+                      "currentPhase": { "type": "string" },
+                      "activeFrame":  { "type": "integer" },
+                      "frameCount":   { "type": "integer" },
+                      "bank": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id":          { "type": "string" },
+                            "name":        { "type": "string" },
+                            "category":    { "type": "string" },
+                            "canonStatus": { "type": "boolean" }
+                          }
+                        }
+                      },
+                      "frames": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "index": { "type": "integer" },
+                            "label": { "type": "string" },
+                            "pose":  { "type": "string" },
+                            "layers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name":     { "type": "string" },
+                                  "category": { "type": "string" },
+                                  "x":        { "type": "number" },
+                                  "y":        { "type": "number" },
+                                  "rotation": { "type": "number" },
+                                  "scaleX":   { "type": "number" },
+                                  "scaleY":   { "type": "number" },
+                                  "flipped":  { "type": "boolean" },
+                                  "locked":   { "type": "boolean" },
+                                  "visible":  { "type": "boolean" }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "masterPrompt": {
+                    "type": "string",
+                    "description": "Active master prompt from the app's memory/bible system"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Executable command or batch returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success":  { "type": "boolean" },
+                    "commands": {
+                      "description": "Single command object or array of commands",
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "description": "Single command",
+                          "properties": {
+                            "action": { "type": "string" }
+                          }
+                        },
+                        {
+                          "type": "array",
+                          "description": "Batch of commands",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "action": { "type": "string" }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "error": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Command": {
+        "type": "object",
+        "required": ["action"],
+        "description": "A single executable command. All commands require 'action'. Additional fields depend on action type.",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "selectBankPart",
+              "addPart",
+              "removeLayer",
+              "moveLayer",
+              "rotateLayer",
+              "scaleLayer",
+              "flipLayer",
+              "lockLayer",
+              "setFrame",
+              "copyFrame",
+              "clearFrame",
+              "mirrorFrame",
+              "makeAnimation",
+              "applyMemoryRule",
+              "exportProject",
+              "exportStrip",
+              "labelFrame",
+              "applySliceRegions",
+              "addGhost",
+              "moveGhost",
+              "setGhostOpacity",
+              "deleteGhost",
+              "clearGhosts",
+              "toggleGhosts"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "Part name or layer name. Required by: selectBankPart, addPart, removeLayer, moveLayer, rotateLayer, scaleLayer, flipLayer, lockLayer, addGhost, moveGhost, setGhostOpacity, deleteGhost"
+          },
+          "frame": {
+            "type": "integer",
+            "description": "0-based frame index. Used by most layer commands. Defaults to active frame."
+          },
+          "x":        { "type": "number", "description": "Absolute x position (moveLayer, addGhost)" },
+          "y":        { "type": "number", "description": "Absolute y position (moveLayer, addGhost)" },
+          "dx":       { "type": "number", "description": "Delta x — relative move (moveLayer, moveGhost)" },
+          "dy":       { "type": "number", "description": "Delta y — relative move (moveLayer, moveGhost)" },
+          "degrees":  { "type": "number", "description": "Rotation delta in degrees (rotateLayer)" },
+          "scaleX":   { "type": "number", "description": "Horizontal scale factor (scaleLayer)" },
+          "scaleY":   { "type": "number", "description": "Vertical scale factor (scaleLayer)" },
+          "flipped":  { "type": "boolean", "description": "Flip state override (addPart)" },
+          "locked":   { "type": "boolean", "description": "Lock state override (lockLayer)" },
+          "from":     { "type": "integer", "description": "Source frame index (copyFrame)" },
+          "to":       { "type": "integer", "description": "Target frame index (copyFrame)" },
+          "type": {
+            "type": "string",
+            "description": "Animation type (makeAnimation). Valid: walk, run, idle, attack"
+          },
+          "fromFrame": { "type": "integer", "description": "Base frame for animation (makeAnimation)" },
+          "rule":     { "type": "string", "description": "Memory rule text (applyMemoryRule)" },
+          "label":    { "type": "string", "description": "Frame label text (labelFrame)" },
+          "pose":     { "type": "string", "description": "Pose name (labelFrame)" },
+          "opacity":  { "type": "number", "minimum": 0, "maximum": 1, "description": "Ghost opacity 0-1 (setGhostOpacity, addGhost)" },
+          "source":   { "type": "string", "enum": ["bank", "prevFrame"], "description": "Ghost source (addGhost)" },
+          "frameLock": { "type": "integer", "description": "Lock ghost to frame index, -1 for all frames (addGhost)" },
+          "regions": {
+            "type": "array",
+            "description": "Slice regions (applySliceRegions)",
+            "items": {
+              "type": "object",
+              "required": ["x", "y", "w", "h"],
+              "properties": {
+                "x":    { "type": "number" },
+                "y":    { "type": "number" },
+                "w":    { "type": "number" },
+                "h":    { "type": "number" },
+                "name": { "type": "string" },
+                "cat": {
+                  "type": "string",
+                  "enum": ["HEAD","TORSO","ARM UPPER","ARM LOWER","SHOULDER","LEGS","WEAPON","CLOAK","BACKPACK","EFFECT","DETAIL","REFERENCE","OTHER"]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
